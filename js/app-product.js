@@ -234,8 +234,11 @@
       }
 
       function getStockStatusHTML(quantity) {
-        if (!quantity || quantity === 0) return `<div class="stock-status stock-out"><i class="fas fa-times-circle"></i> <span>${translations[currentLanguage].outOfStock}</span></div>`;
-        else if (quantity < 5) return `<div class="stock-status stock-low"><i class="fas fa-exclamation-triangle"></i> <span>${translations[currentLanguage].lowStock}</span> <span class="quantity-info">(${quantity} ${translations[currentLanguage].quantityLeft})</span></div>`;
+        // null/undefined = no stock tracking = unlimited -> in stock, no "Rupture".
+        // The null test MUST come first: null < 5 is true in JS.
+        if (quantity == null) return `<div class="stock-status stock-available"><i class="fas fa-check-circle"></i> <span>${translations[currentLanguage].inStock}</span></div>`;
+        else if (Number(quantity) === 0) return `<div class="stock-status stock-out"><i class="fas fa-times-circle"></i> <span>${translations[currentLanguage].outOfStock}</span></div>`;
+        else if (Number(quantity) < 5) return `<div class="stock-status stock-low"><i class="fas fa-exclamation-triangle"></i> <span>${translations[currentLanguage].lowStock}</span> <span class="quantity-info">(${quantity} ${translations[currentLanguage].quantityLeft})</span></div>`;
         else return `<div class="stock-status stock-available"><i class="fas fa-check-circle"></i> <span>${translations[currentLanguage].inStock}</span> <span class="quantity-info">(${quantity} ${translations[currentLanguage].quantityLeft})</span></div>`;
       }
 
@@ -271,7 +274,7 @@
           var old = document.getElementById('rosaProductSchema');
           if (old) old.remove();
           var price = parseFloat(product.price);
-          var avail = (!product.quantity || product.quantity === 0) ? 'https://schema.org/OutOfStock' : 'https://schema.org/InStock';
+          var avail = (product.quantity != null && Number(product.quantity) === 0) ? 'https://schema.org/OutOfStock' : 'https://schema.org/InStock';
           var schema = {
             "@context": "https://schema.org",
             "@type": "Product",
@@ -331,7 +334,7 @@
         const showOptPrices = hasVariants && variants.some(v => VR.priceFor(product, v) !== VR.priceFor(product, variants[0]));
         const activeQty = hasVariants ? (VR.stockOf(product, activeVariant) == null ? product.quantity : VR.stockOf(product, activeVariant)) : product.quantity;
         const stockStatusHTML = getStockStatusHTML(activeQty);
-        const isOutOfStock = hasVariants ? !VR.inStock(product, activeVariant) : (!product.quantity || product.quantity === 0);
+        const isOutOfStock = hasVariants ? !VR.inStock(product, activeVariant) : (product.quantity === 0);
         const addToCartDisabled = isOutOfStock ? 'disabled' : '';
         let thumbnailsHtml = '', mainImageHtml = '', swipeIndicatorsHtml = '', arrowsHtml = '';
         const activeVariantImg = VR.variantImage(activeVariant);

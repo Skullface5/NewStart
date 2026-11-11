@@ -7,6 +7,7 @@
 
             let currentLanguage = localStorage.getItem('language') || 'fr';
             let products = [];
+            let loaded = false;
             let searchTerm = '';
 
 
@@ -36,6 +37,8 @@
                     products: 'produits', searchPlaceholder: 'Rechercher un produit...',
                     addProduct: 'Ajouter un produit', loading: 'Chargement...',
                     noProducts: 'Aucun produit trouvé', image: 'Image', name: 'Nom', brand: 'Marque',
+                    loadFailed: "Chargement impossible - ce n'est pas une catégorie vide", retry: 'Réessayer', deleteFailed: 'Suppression impossible',
+                    noResults: 'Aucun résultat pour', clearSearch: 'Effacer',
                     price: 'Prix', dateAdded: 'Date d\'ajout', quantity: 'Quantité', status: 'Statut',
                     actions: 'Actions', edit: 'Modifier', delete: 'Supprimer',
                     productDeleted: '✅ Produit supprimé', deleteConfirm: 'Supprimer ce produit ?',
@@ -58,6 +61,8 @@
                     products: 'products', searchPlaceholder: 'Search product...',
                     addProduct: 'Add product', loading: 'Loading...',
                     noProducts: 'No products found', image: 'Image', name: 'Name', brand: 'Brand',
+                    loadFailed: 'Could not load - this is not an empty category', retry: 'Retry', deleteFailed: 'Delete failed',
+                    noResults: 'No results for', clearSearch: 'Clear',
                     price: 'Price', dateAdded: 'Date added', quantity: 'Quantity', status: 'Status',
                     actions: 'Actions', edit: 'Edit', delete: 'Delete',
                     productDeleted: '✅ Product deleted', deleteConfirm: 'Delete this product?',
@@ -80,6 +85,8 @@
                     products: 'منتجات', searchPlaceholder: 'البحث عن منتج...',
                     addProduct: 'إضافة منتج', loading: 'جاري التحميل...',
                     noProducts: 'لا توجد منتجات', image: 'الصورة', name: 'الاسم', brand: 'العلامة',
+                    loadFailed: 'تعذر التحميل - هذه ليست فئة فارغة', retry: 'إعادة المحاولة', deleteFailed: 'تعذر الحذف',
+                    noResults: 'لا توجد نتائج لـ', clearSearch: 'مسح',
                     price: 'السعر', dateAdded: 'تاريخ الإضافة', quantity: 'الكمية', status: 'الحالة',
                     actions: 'إجراءات', edit: 'تعديل', delete: 'حذف',
                     productDeleted: '✅ تم حذف المنتج', deleteConfirm: 'حذف هذا المنتج؟',
@@ -115,6 +122,8 @@
                         else el.textContent = translations[lang][key];
                     }
                 });
+                buildCatChips();
+                syncCatChips();
                 renderProductsTable();
             }
 
@@ -159,6 +168,9 @@
                 const loadingEl = document.getElementById('loadingProducts');
                 const tableContent = document.getElementById('productsTableContent');
                 if (loadingEl) loadingEl.style.display = 'block';
+                searchTerm = '';
+                const _si = document.getElementById('searchInput');
+                if (_si) _si.value = '';
 
                 try {
                     const { data, error } = await supabase
@@ -169,6 +181,7 @@
 
                     if (error) throw error;
                     products = data || [];
+                    loaded = true; syncCatChips();
 
                     if (document.getElementById('productCount')) {
                         document.getElementById('productCount').textContent = products.length;
@@ -178,8 +191,10 @@
                 } catch (error) {
                     console.error('Error loading products:', error);
                     if (tableContent) {
-                        tableContent.innerHTML = `<div class="empty-state"><i class="fas fa-exclamation-triangle"></i><p>${translations[currentLanguage].noProducts}</p></div>`;
+                        tableContent.innerHTML = `<div class="empty-state load-error"><i class="fas fa-exclamation-triangle"></i><p>${translations[currentLanguage].loadFailed}</p><p class="err-detail">${escapeHtml(String((error && (error.message || error.error_description)) || ''))} [${(error && (error.status || error.code)) || ''}]</p><button type="button" class="retry-btn" onclick="rosaReloadCat()">${translations[currentLanguage].retry}</button></div>`;
                     }
+                    const _pc = document.getElementById('productCount');
+                    if (_pc) _pc.textContent = '-';
                 } finally {
                     if (loadingEl) loadingEl.style.display = 'none';
                 }
@@ -188,6 +203,7 @@
             function renderProductsTable() {
                 const tableContent = document.getElementById('productsTableContent');
                 if (!tableContent) return;
+                if (!loaded) return;
 
                 let filteredProducts = products;
                 if (searchTerm) {
@@ -198,7 +214,19 @@
                 }
 
                 if (filteredProducts.length === 0) {
-                    tableContent.innerHTML = `<div class="empty-state"><i class="fas fa-box-open"></i><p>${translations[currentLanguage].noProducts}</p></div>`;
+                    if (searchTerm) {
+                        tableContent.innerHTML = `<div class="empty-state"><i class="fas fa-search"></i><p>${translations[currentLanguage].noResults} « ${escapeHtml(searchTerm)} »</p><button type="button" class="retry-btn clear-search-btn">${translations[currentLanguage].clearSearch}</button></div>`;
+                        const clr = tableContent.querySelector('.clear-search-btn');
+                        if (clr) clr.addEventListener('click', () => {
+                            searchTerm = '';
+                            const si = document.getElementById('searchInput');
+                            if (si) si.value = '';
+                            renderProductsTable();
+                        });
+                    } else {
+                        const catLabel = (CATS[CAT] && (CATS[CAT][currentLanguage] || CATS[CAT].fr)) || CAT;
+                        tableContent.innerHTML = `<div class="empty-state"><i class="fas fa-box-open"></i><p>${translations[currentLanguage].noProducts} - ${escapeHtml(catLabel)}</p></div>`;
+                    }
                     return;
                 }
 
@@ -267,6 +295,7 @@
                 }
             };
             window.rosaReloadCat = function () { if (typeof loadProducts === 'function') loadProducts(); };
+            window.rosaFocusCat = function (slug) { if (CATS[slug]) setCat(slug, true); location.hash = '#collections'; };
 
             // ── Overview tab (fused from existed.html) ──
             async function loadOverviewStats() {
@@ -304,7 +333,37 @@
                 if (title) title.textContent = CATS[slug][currentLanguage] || CATS[slug].fr;
                 const icon = document.getElementById('catIcon');
                 if (icon) icon.className = 'fas ' + CATS[slug].icon;
+                syncCatChips();
                 if (thenLoad) loadProducts();
+            }
+
+            // ── Category chip row: one chip per CATS entry, clicking filters the list ──
+            let catChipsBuilt = false;
+            function buildCatChips() {
+                const box = document.getElementById('catChips');
+                if (!box) return;
+                if (!catChipsBuilt) {
+                    catChipsBuilt = true;
+                    box.innerHTML = Object.keys(CATS).map(slug =>
+                        `<button type="button" class="cat-chip" data-cat="${slug}" role="tab" aria-selected="false">${escapeHtml(CATS[slug][currentLanguage] || CATS[slug].fr)}</button>`
+                    ).join('');
+                    box.querySelectorAll('.cat-chip').forEach(chip => {
+                        chip.addEventListener('click', () => setCat(chip.getAttribute('data-cat'), true));
+                    });
+                } else {
+                    // keep the labels in the current language when the language changes
+                    box.querySelectorAll('.cat-chip').forEach(chip => {
+                        const slug = chip.getAttribute('data-cat');
+                        chip.textContent = (CATS[slug] && (CATS[slug][currentLanguage] || CATS[slug].fr)) || slug;
+                    });
+                }
+            }
+            function syncCatChips() {
+                document.querySelectorAll('#catChips .cat-chip').forEach(chip => {
+                    const on = chip.getAttribute('data-cat') === CAT;
+                    chip.classList.toggle('active', on);
+                    chip.setAttribute('aria-selected', on ? 'true' : 'false');
+                });
             }
             document.querySelectorAll('.ov-card[data-cat]').forEach(c => {
                 c.addEventListener('click', function () { window._rosaPendingCat = this.getAttribute('data-cat'); });
@@ -323,7 +382,7 @@
                     await loadProducts();
                 } catch (error) {
                     console.error('Error deleting product:', error);
-                    showToast('❌ ' + translations[currentLanguage].error);
+                    showToast('❌ ' + (translations[currentLanguage].deleteFailed || 'Suppression impossible'));
                 }
             };
 

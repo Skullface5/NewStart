@@ -1387,6 +1387,12 @@
             margin-bottom: 1rem;
         }
 
+        .cat-chips{display:flex;gap:.4rem;overflow-x:auto;padding:.1rem 0 .7rem;-webkit-overflow-scrolling:touch}
+        .cat-chip{flex:0 0 auto;border:1px solid var(--border-light);background:var(--card-warm);color:var(--gold-dark);font:500 .78rem Jost,sans-serif;padding:.42rem .8rem;border-radius:50px;cursor:pointer;white-space:nowrap}
+        .cat-chip.active{background:#8A7150;color:#fff;border-color:transparent}
+        .empty-state .err-detail{font-size:.72rem;opacity:.75;word-break:break-word;margin-top:.35rem}
+        .empty-state .retry-btn{margin-top:.6rem;border:1px solid var(--border-medium);background:transparent;padding:.4rem .9rem;border-radius:50px;cursor:pointer;font:inherit;color:inherit}
+
         .loading-spinner {
             text-align: center;
             padding: 2rem;
@@ -3021,7 +3027,7 @@
 
           <div class="input-group">
             <label data-translate="quantity">Quantité en stock</label>
-            <input type="number" id="productQuantity" step="1" min="0" value="0" placeholder="0">
+            <input type="number" id="productQuantity" step="1" min="0" placeholder="0">
           </div>
 
           
@@ -3105,6 +3111,7 @@
                 </div>
             </div>
 
+            <div class="cat-chips" id="catChips" role="tablist" aria-label="Categories"></div>
             <div class="action-bar">
                 <div class="search-box">
                     <i class="fas fa-search"></i>
@@ -3485,8 +3492,8 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="js/admin-gate.js?v=4"></script>
-  <script src="js/app-adminadd.js?v=10"></script>
-  <script src="js/app-admincat.js?v=16"></script>
+  <script src="js/app-adminadd.js?v=12"></script>
+  <script src="js/app-admincat.js?v=17"></script>
   <script src="js/app-adminorders.js?v=4"></script>
   <script src="js/rosa-admin-variants.js?v=7"></script>
   <script src="js/rosa-promo.js?v=10"></script>
@@ -3510,7 +3517,7 @@
   setTimeout(function () { clearInterval(t); }, 30000);
 })();
 </script>
-<script src="js/app-productedit.js?v=9"></script>
+<script src="js/app-productedit.js?v=10"></script>
 
   <script>
   (function () {

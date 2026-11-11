@@ -196,7 +196,7 @@
                 document.getElementById('eProductPrice').value = product.price || '';
                 document.getElementById('eProductOldPrice') && (document.getElementById('eProductOldPrice').value = (product.old_price != null ? product.old_price : ''));
                 document.getElementById('eProductPromoPercent') && (document.getElementById('eProductPromoPercent').value = (product.promo_percent != null ? product.promo_percent : ''));
-                document.getElementById('eProductQuantity').value = product.quantity || 0;
+                document.getElementById('eProductQuantity').value = product.quantity == null ? '' : product.quantity;
                 document.getElementById('eProductDescription').value = product.description || '';
 
                 try {
@@ -239,7 +239,9 @@
                 const price = parseFloat(document.getElementById('eProductPrice').value);
                 const oldPriceRaw = document.getElementById('eProductOldPrice')?.value;
                 const oldPrice = (oldPriceRaw === '' || oldPriceRaw == null) ? null : parseFloat(oldPriceRaw);
-                const quantity = parseInt(document.getElementById('eProductQuantity').value) || 0;
+                const quantityRaw = document.getElementById('eProductQuantity').value;
+                // Blank stock = NULL = unlimited. 0 stays "explicitly out of stock".
+                const quantity = (quantityRaw === '' || quantityRaw == null) ? null : (parseInt(quantityRaw, 10) || 0);
                 const promoPercentRaw = document.getElementById('eProductPromoPercent')?.value;
                 const promoPercent = (promoPercentRaw === '' || promoPercentRaw == null) ? null : parseFloat(promoPercentRaw);
                 const description = document.getElementById('eProductDescription').value.trim();
@@ -285,7 +287,7 @@
                 finalImages.length = 0;
                 __vImages.forEach(u => finalImages.push(u));
             } else if (finalImages.length === 0) {
-                parseImages(product.images).forEach(u => finalImages.push(u));
+                parseImages(currentProduct.images).forEach(u => finalImages.push(u));
             }
             const updateData = {
                         name,

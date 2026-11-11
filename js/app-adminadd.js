@@ -6,6 +6,7 @@
       window.__rosaSupabase = supabase; // shared with the variant image uploader
 
       let currentLanguage = localStorage.getItem('language') || 'fr';
+      let saving = false; // re-entry guard: one add-product save in flight at a time
 
       const translations = {
         fr: {
@@ -19,7 +20,7 @@
           category: 'Catégorie', menCat: 'Homme', womenCat: 'Femme', unisexCat: 'Unisexe', kidsCat: 'Enfants', catVoiture: 'Voiture', catAmbiance: 'Ambiance', catMusc: 'Musc', catAccessoires: 'Accessoires', catInspires: 'Parfums inspirés',
           season: 'Saisons (plusieurs choix possibles)', summer: 'Été', winter: 'Hiver', spring: 'Printemps', autumn: 'Automne',
           seasonHint: 'Sélectionnez une ou plusieurs saisons (cliquez pour sélectionner/désélectionner)',
-          saveProduct: 'Enregistrer le produit', storageInfo: 'Les images sont optimisées (WebP) et stockées dans Supabase Storage',
+          saveProduct: 'Enregistrer le produit', savingProduct: 'Ajout en cours...', timeoutError: "❌ Délai dépassé - réessayez (connexion lente)", storageInfo: 'Les images sont optimisées (WebP) et stockées dans Supabase Storage',
           viewExisting: 'Voir les parfums existants', notAuthorized: 'Accès non autorisé',
           adminOnly: 'Cette page est réservée aux administrateurs. Veuillez vous connecter avec un compte administrateur.',
           productAdded: '✅ Produit ajouté', errorAdding: '❌ Erreur lors de l\'ajout',
@@ -40,7 +41,7 @@
           category: 'Category', menCat: 'Men', womenCat: 'Women', unisexCat: 'Unisex', kidsCat: 'Kids', catVoiture: 'Car', catAmbiance: 'Home', catMusc: 'Musk', catAccessoires: 'Accessories', catInspires: 'Inspired perfumes',
           season: 'Seasons (multiple choices possible)', summer: 'Summer', winter: 'Winter', spring: 'Spring', autumn: 'Autumn',
           seasonHint: 'Select one or more seasons (click to select/deselect)',
-          saveProduct: 'Save Product', storageInfo: 'Images are optimized (WebP) and stored in Supabase Storage',
+          saveProduct: 'Save Product', savingProduct: 'Saving...', timeoutError: '❌ Timed out - please retry (slow connection)', storageInfo: 'Images are optimized (WebP) and stored in Supabase Storage',
           viewExisting: 'View existing perfumes', notAuthorized: 'Access Denied',
           adminOnly: 'This page is for administrators only. Please log in with an admin account.',
           productAdded: '✅ Product added', errorAdding: '❌ Error adding product',
@@ -61,7 +62,7 @@
           category: 'الفئة', menCat: 'رجالي', womenCat: 'نسائي', unisexCat: 'للجنسين', kidsCat: 'أطفال', catVoiture: 'سيارة', catAmbiance: 'جو', catMusc: 'مسك', catAccessoires: 'إكسسوارات', catInspires: 'عطور مستوحاة',
           season: 'المواسم (اختيارات متعددة ممكنة)', summer: 'صيف', winter: 'شتاء', spring: 'ربيع', autumn: 'خريف',
           seasonHint: 'اختر موسماً واحداً أو أكثر (انقر للتحديد/إلغاء التحديد)',
-          saveProduct: 'حفظ المنتج', storageInfo: 'تتم تحسين الصور (WebP) وتخزينها في Supabase Storage',
+          saveProduct: 'حفظ المنتج', savingProduct: 'جارٍ الإضافة...', timeoutError: '❌ انتهت المهلة - أعد المحاولة (اتصال بطيء)', storageInfo: 'تتم تحسين الصور (WebP) وتخزينها في Supabase Storage',
           viewExisting: 'عرض العطور الموجودة', notAuthorized: 'وصول غير مصرح به',
           adminOnly: 'هذه الصفحة مخصصة للمشرفين فقط. الرجاء تسجيل الدخول بحساب مشرف.',
           productAdded: '✅ تمت إضافة المنتج', errorAdding: '❌ خطأ في إضافة المنتج',
@@ -89,6 +90,7 @@
           }
         });
         updateImagePreview();
+        if (saving) setAddBtnBusy(true); // an i18n re-render must not restore the idle label mid-save
       }
 
       function showAdminToast(msgKey) {
@@ -96,6 +98,49 @@
         toast.textContent = translations[currentLanguage][msgKey] || msgKey;
         toast.classList.add('show');
         setTimeout(() => toast.classList.remove('show'), 2500);
+      }
+
+      // ── Save-in-flight UX ────────────────────────────────────────────────
+      // A slow phone upload must FAIL with a toast, never look like a dead page.
+      const UPLOAD_TIMEOUT_MS = 90000;  // per image
+      const INSERT_TIMEOUT_MS = 30000;  // product row insert
+
+      function withTimeout(promise, ms, label) {
+        let timer;
+        const timeout = new Promise((_, reject) => {
+          timer = setTimeout(() => {
+            const err = new Error('Timeout after ' + ms + 'ms: ' + label);
+            err.isTimeout = true;
+            reject(err);
+          }, ms);
+        });
+        return Promise.race([Promise.resolve(promise), timeout]).then(
+          v => { clearTimeout(timer); return v; },
+          e => { clearTimeout(timer); throw e; }
+        );
+      }
+
+      // The button label lives in a [data-translate="saveProduct"] span, so a
+      // translatePage() re-render would wipe a hard-coded busy label. Busy and
+      // idle text are therefore both driven through the translation map, and
+      // translatePage() re-applies whichever state is current.
+      function setAddBtnBusy(busy) {
+        const btn = document.getElementById('addProductBtn');
+        if (!btn) return;
+        const labelEl = btn.querySelector('[data-translate="saveProduct"]') || btn;
+        const t = translations[currentLanguage] || translations.fr;
+        if (busy) {
+          if (!btn.dataset.idleLabel) btn.dataset.idleLabel = labelEl.textContent;
+          btn.disabled = true;
+          btn.setAttribute('aria-busy', 'true');
+          btn.classList.add('is-saving');
+          labelEl.textContent = t.savingProduct || 'Ajout en cours...';
+        } else {
+          btn.disabled = false;
+          btn.removeAttribute('aria-busy');
+          btn.classList.remove('is-saving');
+          labelEl.textContent = t.saveProduct || 'Enregistrer le produit';
+        }
       }
 
       // Image compression -> WebP (keeps DB + Storage lean)
@@ -186,6 +231,7 @@
 
       // Category selection
       let selectedCategory = 'man';
+      try { const _scSaved = sessionStorage.getItem('adminCat'); if (_scSaved) selectedCategory = _scSaved; } catch (e) {}
 
       document.querySelectorAll('.category-option').forEach(opt => {
         opt.addEventListener('click', () => {
@@ -194,6 +240,17 @@
           selectedCategory = opt.dataset.category;
         });
       });
+
+      // Restore the highlight onto the category the owner was last viewing
+      (function () {
+        const chip = document.querySelector('.category-option[data-category="' + selectedCategory + '"]');
+        if (chip) {
+          document.querySelectorAll('.category-option').forEach(o => o.classList.remove('selected'));
+          chip.classList.add('selected');
+        } else {
+          selectedCategory = 'man';
+        }
+      })();
 
       // Multi-season selection
       let selectedSeasons = [];
@@ -213,12 +270,15 @@
 
       // Add Product
       async function addProduct() {
+        if (saving) return; // re-entry guard: a second tap must not start a second save
         const name = document.getElementById('productName')?.value.trim();
         const brand = document.getElementById('productBrand')?.value.trim();
         const price = parseFloat((document.getElementById('productPrice') || document.getElementById('eProductPrice'))?.value);
         const oldPriceRaw = (document.getElementById('productOldPrice') || document.getElementById('eProductOldPrice'))?.value;
         const oldPrice = (oldPriceRaw === '' || oldPriceRaw == null) ? null : parseFloat(oldPriceRaw);
-        const quantity = parseInt((document.getElementById('productQuantity') || document.getElementById('eProductQuantity'))?.value) || 0;
+        const quantityRaw = (document.getElementById('productQuantity') || document.getElementById('eProductQuantity'))?.value;
+        // Blank stock = NULL = unlimited. 0 stays "explicitly out of stock".
+        const quantity = (quantityRaw === '' || quantityRaw == null) ? null : (parseInt(quantityRaw, 10) || 0);
         const promoRaw = (document.getElementById('productPromoPercent') || document.getElementById('eProductPromoPercent'))?.value;
         const promoPercent = (promoRaw === '' || promoRaw == null) ? null : parseFloat(promoRaw);
         const description = document.getElementById('productDescription')?.value.trim();
@@ -239,6 +299,9 @@
         // If no seasons selected, default to all
         const seasonsToSave = selectedSeasons.length > 0 ? selectedSeasons : ['all'];
 
+        saving = true;
+        setAddBtnBusy(true);
+
         try {
           // Upload images to Supabase Storage -> public webp/CDN URLs
           const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30) || 'prod';
@@ -247,9 +310,10 @@
           for (let i = 0; i < uploadedImages.length; i++) {
             const item = uploadedImages[i];
             const path = `admin/${slug}-${ts}/${i}.${item.ext}`;
-            const { data: up, error: upErr } = await supabase.storage
-              .from('product-images')
-              .upload(path, item.blob, { contentType: `image/${item.ext}`, upsert: true });
+            const { data: up, error: upErr } = await withTimeout(
+              supabase.storage.from('product-images').upload(path, item.blob, { contentType: `image/${item.ext}`, upsert: true }),
+              UPLOAD_TIMEOUT_MS, 'image upload ' + (i + 1)
+            );
             if (upErr) throw upErr;
             const { data: pub } = supabase.storage.from('product-images').getPublicUrl(path);
             urls.push(pub.publicUrl);
@@ -273,27 +337,30 @@
             season: seasonsToSave.join(',') // Store as comma-separated string
           };
 
-          let { error } = await supabase.from('products').insert([newProduct]);
+          let { error } = await withTimeout(
+            supabase.from('products').insert([newProduct]), INSERT_TIMEOUT_MS, 'product insert'
+          );
           if (error && /old_price/.test(String(error.message || ''))) {
             delete newProduct.old_price; // DB not migrated yet: save without promo price
-            error = (await supabase.from('products').insert([newProduct])).error;
+            error = (await withTimeout(supabase.from('products').insert([newProduct]), INSERT_TIMEOUT_MS, 'product insert')).error;
           }
           if (error && /variants/.test(String(error.message || ''))) {
             delete newProduct.variants; // column not migrated yet
-            error = (await supabase.from('products').insert([newProduct])).error;
+            error = (await withTimeout(supabase.from('products').insert([newProduct]), INSERT_TIMEOUT_MS, 'product insert')).error;
           }
           if (error && /promo_percent/.test(String(error.message || ''))) {
             delete newProduct.promo_percent; // column not migrated yet
-            error = (await supabase.from('products').insert([newProduct])).error;
+            error = (await withTimeout(supabase.from('products').insert([newProduct]), INSERT_TIMEOUT_MS, 'product insert')).error;
           }
           if (error) throw error;
+          const savedCat = selectedCategory;
 
           // Reset form
           document.getElementById('productName').value = '';
           document.getElementById('productBrand').value = '';
           document.getElementById('productPrice').value = '';
           document.getElementById('productOldPrice').value = '';
-          document.getElementById('productQuantity').value = '0';
+          document.getElementById('productQuantity').value = '';
           const pp = document.getElementById('productPromoPercent') || document.getElementById('eProductPromoPercent');
           if (pp) pp.value = '';
           document.getElementById('productDescription').value = '';
@@ -304,17 +371,22 @@
 
           // Reset category
           document.querySelectorAll('.category-option').forEach(o => o.classList.remove('selected'));
-          document.querySelector('.category-option[data-category="man"]').classList.add('selected');
-          selectedCategory = 'man';
+          const _savedCatChip = document.querySelector('.category-option[data-category="' + savedCat + '"]');
+          if (_savedCatChip) _savedCatChip.classList.add('selected');
+          selectedCategory = savedCat;
 
           // Reset seasons
           selectedSeasons = [];
           document.querySelectorAll('.season-option').forEach(o => o.classList.remove('selected'));
 
           showAdminToast('productAdded');
+          if (window.rosaFocusCat) window.rosaFocusCat(savedCat); else if (window.rosaAfterSave) window.rosaAfterSave();
         } catch (error) {
           console.error('Error adding product:', error);
-          showAdminToast('errorAdding');
+          showAdminToast(error && error.isTimeout ? 'timeoutError' : 'errorAdding');
+        } finally {
+          saving = false;
+          setAddBtnBusy(false);
         }
       }
 

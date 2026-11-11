@@ -238,14 +238,18 @@
       function escapeHtml(str) { if (!str) return ''; return str.replace(/[&<>]/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[m])); }
 
       function getStockStatus(quantity) {
-        if (!quantity || quantity === 0) return 'outOfStock';
-        if (quantity < 5) return 'lowStock';
+        // null/undefined = no stock tracking on this product = unlimited -> in stock.
+        // The null test MUST come first: null < 5 is true in JS.
+        if (quantity == null) return 'inStock';
+        if (Number(quantity) === 0) return 'outOfStock';
+        if (Number(quantity) < 5) return 'lowStock';
         return 'inStock';
       }
 
       function getStockIcon(quantity) {
-        if (!quantity || quantity === 0) return '<i class="fas fa-times-circle"></i>';
-        if (quantity < 5) return '<i class="fas fa-exclamation-triangle"></i>';
+        if (quantity == null) return '<i class="fas fa-check-circle"></i>'; // null = unlimited = in stock
+        if (Number(quantity) === 0) return '<i class="fas fa-times-circle"></i>';
+        if (Number(quantity) < 5) return '<i class="fas fa-exclamation-triangle"></i>';
         return '<i class="fas fa-check-circle"></i>';
       }
 
@@ -367,7 +371,7 @@
       }
 
       function addToCart(id, name, price, icon, image, quantityLeft, variantLabel) {
-        if (quantityLeft <= 0) { showToast('outOfStock'); return; }
+        if (quantityLeft != null && quantityLeft <= 0) { showToast('outOfStock'); return; }
         const lineId = variantLabel ? (id + '::' + variantLabel) : id;
         const existing = cart.find(i => i.id === lineId);
         if (existing) {
@@ -387,7 +391,7 @@
         if (!item) return;
         const product = products.find(p => p.id === id);
         if (action === 'increase') {
-          if (product && item.quantity >= product.quantity) { showToast('outOfStock'); return; }
+          if (product && product.quantity != null && item.quantity >= product.quantity) { showToast('outOfStock'); return; }
           item.quantity = (item.quantity || 1) + 1;
         } else if (action === 'decrease') {
           if (item.quantity > 1) item.quantity -= 1;
@@ -500,7 +504,7 @@ const __arr = (typeof products !== 'undefined' && products) || (typeof allProduc
             const prod = __arr.find(x => x.id == btn.dataset.id);
             if (!prod) return;
             const v = (window.RosaVariants && window.RosaVariants.parse(prod.variants).find(x => x.label === btn.dataset.variant)) || null;
-            const left = (window.RosaVariants ? window.RosaVariants.stockOf(prod, v) : prod.quantity);
+            let left = (window.RosaVariants ? window.RosaVariants.stockOf(prod, v) : prod.quantity);
             if (left == null) left = prod.quantity;
             addToCart(btn.dataset.id, btn.dataset.name, parseFloat(btn.dataset.price), prod.icon, btn.dataset.image, left, btn.dataset.variant);
           });
