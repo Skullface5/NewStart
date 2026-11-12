@@ -234,7 +234,7 @@
             ? (window.RosaVariants.parse(__prod.variants).find(x => x.label === item.variant) || null) : null;
           let __left = window.RosaVariants ? window.RosaVariants.stockOf(__prod, __variant) : (__prod ? __prod.quantity : null);
           if (__left == null && __prod) __left = __prod.quantity;
-          if (__left != null && !isNaN(__left) && (Number(__left) <= 0 || Number(__left) >= item.quantity)) {
+          if (__left != null && !isNaN(__left) && (Number(__left) <= 0 || item.quantity >= Number(__left))) {
             showToast('outOfStock');
             return;
           }

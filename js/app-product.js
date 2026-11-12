@@ -451,12 +451,12 @@
               tmp.innerHTML = fresh;
               holder.replaceChild(tmp.firstElementChild, cur);
             }
-            if (addBtn) {
-              addBtn.setAttribute('data-price', linePrice);
-              addBtn.setAttribute('data-variant', label);
-              addBtn.dataset.stock = qty == null ? '' : qty;
-              addBtn.disabled = out;
-              addBtn.classList.toggle('disabled', out);
+            if (cartBtn) {
+              cartBtn.setAttribute('data-price', linePrice);
+              cartBtn.setAttribute('data-variant', label);
+              cartBtn.dataset.stock = qty == null ? '' : qty;
+              cartBtn.disabled = out;
+              cartBtn.classList.toggle('disabled', out);
             }
             if (buyBtn) {
               buyBtn.setAttribute('data-price', linePrice);
