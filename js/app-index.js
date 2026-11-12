@@ -22,6 +22,7 @@
           close: 'Fermer', loading: 'Chargement...', noProducts: 'Aucun parfum trouvé', errorLoading: '❌ Erreur',
           reload: 'Recharger', removed: '🗑️ Retiré', collectionLabel: 'Notre Collection', collectionTitle: 'Parfums',
           exclusive: 'Exclusifs', men: 'Homme', women: 'Femme', unisex: 'Unisexe', kids: 'Enfants', allTab: 'Tous', menTab: 'Homme', womenTab: 'Femme', unisexTab: 'Unisexe', kidsTab: 'Enfants', inspiresTab: 'Inspires', voitureTab: 'Auto', ambianceTab: 'Ambiance', muscTab: 'Musc', accessoiresTab: 'Accessoires',
+          inStock: 'En stock', lowStock: 'Stock faible', outOfStock: 'Rupture',
           searchPlaceholder: 'Rechercher un parfum...',
           footerDescription: "Nous vous proposons un univers de parfums luxueux, aux senteurs élégantes et spontanées, qui touchent les émotions et laissent une impression durable.",
           footerPerfumesTitle: "Parfums", footerMen: "Homme", footerWomen: "Femme", footerUnisex: "Unisexe", footerKids: "Enfants",
@@ -38,6 +39,7 @@
           close: 'Close', loading: 'Loading...', noProducts: 'No perfumes found', errorLoading: '❌ Error',
           reload: 'Reload', removed: '🗑️ Removed', collectionLabel: 'Our Collection', collectionTitle: 'Perfumes',
           exclusive: 'Exclusive', men: 'Men', women: 'Women', unisex: 'Unisex', kids: 'Kids', allTab: 'All', menTab: 'Men', womenTab: 'Women', unisexTab: 'Unisex', kidsTab: 'Kids', inspiresTab: 'Inspired', voitureTab: 'Car Fragrances', ambianceTab: 'Ambience', muscTab: 'Musk', accessoiresTab: 'Accessories',
+          inStock: 'In stock', lowStock: 'Low stock', outOfStock: 'Out of stock',
           searchPlaceholder: 'Search perfume...',
           footerDescription: "We offer you a world of luxurious perfumes, with elegant and spontaneous scents, that touch the emotions and leave a lasting impression.",
           footerPerfumesTitle: "Perfumes", footerMen: "Men", footerWomen: "Women", footerUnisex: "Unisex", footerKids: "Kids",
@@ -54,6 +56,7 @@
           close: 'إغلاق', loading: 'جاري التحميل...', noProducts: 'لا توجد عطور', errorLoading: '❌ خطأ',
           reload: 'إعادة تحميل', removed: '🗑️ تمت الإزالة', collectionLabel: 'مجموعتنا', collectionTitle: 'العطور',
           exclusive: 'الحصرية', men: 'رجالي', women: 'نسائي', unisex: 'للجنسين', kids: 'أطفال', allTab: 'الكل', menTab: 'رجالي', womenTab: 'نسائي', unisexTab: 'للجنسين', kidsTab: 'أطفال', inspiresTab: 'عطور مستوحاة', voitureTab: 'معطرات سيارات', ambianceTab: 'معطرات أجواء', muscTab: 'مسك', accessoiresTab: 'إكسسوارات',
+          inStock: 'متوفر', lowStock: 'مخزون منخفض', outOfStock: 'غير متوفر',
           searchPlaceholder: 'البحث عن عطر...',
           footerDescription: "نقدم لكم عالماً من العطور الفاخرة، بروائح أنيقة وعفوية، تلامس المشاعر وتترك انطباعاً دائماً.",
           footerPerfumesTitle: "العطور", footerMen: "رجالي", footerWomen: "نسائي", footerUnisex: "للجنسين", footerKids: "أطفال",
@@ -152,6 +155,22 @@
       function saveCart() { localStorage.setItem('RosaFragrances_cart', JSON.stringify(cart)); updateCartCount(); renderCart(); }
       function escapeHtml(str) { if (!str) return ''; return str.replace(/[&<>]/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[m])); }
 
+      function getStockStatus(quantity) {
+        // null/undefined = no stock tracking on this product = unlimited -> in stock.
+        // The null test MUST come first: null < 5 is true in JS.
+        if (quantity == null) return 'inStock';
+        if (Number(quantity) === 0) return 'outOfStock';
+        if (Number(quantity) < 5) return 'lowStock';
+        return 'inStock';
+      }
+
+      function getStockIcon(quantity) {
+        if (quantity == null) return '<i class="fas fa-check-circle"></i>'; // null = unlimited = in stock
+        if (Number(quantity) === 0) return '<i class="fas fa-times-circle"></i>';
+        if (Number(quantity) < 5) return '<i class="fas fa-exclamation-triangle"></i>';
+        return '<i class="fas fa-check-circle"></i>';
+      }
+
       function renderCart() {
         if (!cartItemsContainer) return;
         if (cart.length === 0) {
@@ -186,6 +205,7 @@
 
       function addToCart(id, name, price, icon, image, quantityLeft, variantLabel) {
         const lineId = variantLabel ? (id + '::' + variantLabel) : id;
+        if (quantityLeft != null && Number(quantityLeft) <= 0) { showToast('outOfStock'); return; }
         const existing = cart.find(i => i.id === lineId);
         if (existing) {
           if (quantityLeft != null && existing.quantity >= quantityLeft) { showToast('outOfStock'); return; }
@@ -201,7 +221,25 @@
       function updateQuantity(id, action) {
         const item = cart.find(i => i.id === id);
         if (!item) return;
-        if (action === 'increase') item.quantity = (item.quantity || 1) + 1;
+        if (action === 'increase') {
+          // Cap the '+' stepper at the real stock, mirroring the add path above
+          // and js/app-cat.js:394. Stock is resolved the same way addToCart gets
+          // it: product from allProductsData, variant parsed off the product.
+          // NULL/undefined stock = untracked = UNBOUNDED, so the null test comes
+          // first: `null >= n` coerces to 0 and would otherwise lock the cart.
+          const __pid = item.productId != null ? item.productId : String(id).split('::')[0];
+          const __prod = (typeof allProductsData !== 'undefined' && allProductsData)
+            ? allProductsData.find(x => x.id == __pid) : null;
+          const __variant = (__prod && item.variant && window.RosaVariants)
+            ? (window.RosaVariants.parse(__prod.variants).find(x => x.label === item.variant) || null) : null;
+          let __left = window.RosaVariants ? window.RosaVariants.stockOf(__prod, __variant) : (__prod ? __prod.quantity : null);
+          if (__left == null && __prod) __left = __prod.quantity;
+          if (__left != null && !isNaN(__left) && (Number(__left) <= 0 || Number(__left) >= item.quantity)) {
+            showToast('outOfStock');
+            return;
+          }
+          item.quantity = (item.quantity || 1) + 1;
+        }
         else if (action === 'decrease') {
           if (item.quantity > 1) item.quantity -= 1;
           else { removeFromCart(id); return; }
@@ -342,6 +380,11 @@ async function loadProducts() {
         const __chip = __vs.length ? `<div class="variant-chip">${VR.esc(__vs.map(v => v.label).join(' / '))}</div>` : '';
         const __badge = RP.badge(p);
         const imgHtml = p.image ? `<img src="${p.image}" alt="${escapeHtml(p.name)}" loading="lazy" decoding="async">` : `<i class="fas fa-crown"></i>`;
+        const __qty = __vf ? (VR.stockOf(p, __vf) == null ? p.quantity : VR.stockOf(p, __vf)) : p.quantity;
+        const stockStatus = getStockStatus(__qty);
+        const stockIcon = getStockIcon(__qty);
+        const stockText = translations[currentLanguage][stockStatus];
+        const isOutOfStock = stockStatus === 'outOfStock';
         return `<div class="product-card" data-product-id="${p.id}">
             <div class="product-clickable" data-product-id="${p.id}">
               <div class="product-img">${imgHtml}${__badge}</div>
@@ -349,11 +392,12 @@ async function loadProducts() {
               <div class="product-brand">${escapeHtml(p.brand)}</div>
               <div class="product-price">${promoPriceHtml(p)}</div>
               ${__chip}
+              <div class="stock-indicator ${stockStatus}">${stockIcon} ${stockText}</div>
             </div>
             <div class="rp-buy-row">
-            <button class="buy-now-btn rp-buy-btn" data-id="${p.id}" data-name="${escapeHtml(p.name)}" data-price="${__vf ? VR.priceFor(p, __vf) : p.price}" data-variant="${__vf ? VR.esc(__vf.label) : ''}" data-image="${p.image || ''}">${translations[currentLanguage].buyNow}</button>
-            <button type="button" class="rp-cart-btn rp-add-btn" title="${translations[currentLanguage].addToCart}" aria-label="${translations[currentLanguage].addToCart}"
-                data-id="${p.id}" data-name="${escapeHtml(p.name)}" data-price="${__vf ? VR.priceFor(p, __vf) : p.price}" data-variant="${__vf ? VR.esc(__vf.label) : ''}" data-image="${p.image || ''}">
+            <button class="buy-now-btn rp-buy-btn ${isOutOfStock ? 'disabled' : ''}" data-id="${p.id}" data-name="${escapeHtml(p.name)}" data-price="${__vf ? VR.priceFor(p, __vf) : p.price}" data-variant="${__vf ? VR.esc(__vf.label) : ''}" data-image="${p.image || ''}" ${isOutOfStock ? 'disabled' : ''}>${translations[currentLanguage].buyNow}</button>
+            <button type="button" class="rp-cart-btn rp-add-btn ${isOutOfStock ? 'disabled' : ''}" title="${translations[currentLanguage].addToCart}" aria-label="${translations[currentLanguage].addToCart}"
+                data-id="${p.id}" data-name="${escapeHtml(p.name)}" data-price="${__vf ? VR.priceFor(p, __vf) : p.price}" data-variant="${__vf ? VR.esc(__vf.label) : ''}" data-image="${p.image || ''}" ${isOutOfStock ? 'disabled' : ''}>
                 ${RP.buyIcon()}
             </button>
             </div>
@@ -419,6 +463,7 @@ async function loadProducts() {
         document.querySelectorAll('.buy-now-btn').forEach(btn => {
           btn.addEventListener('click', (e) => {
             e.stopPropagation();
+            if (btn.disabled || btn.classList.contains('disabled')) return;
             openBuyNow(btn.dataset.id, btn.dataset.name, parseFloat(btn.dataset.price), btn.dataset.image, btn.dataset.variant);
           });
         });

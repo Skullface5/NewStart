@@ -2,7 +2,26 @@
     (function () {
       const SUPABASE_URL = 'https://dtwciuhwwanwlwpydeko.supabase.co';
       const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImR0d2NpdWh3d2Fud2x3cHlkZWtvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzI5ODg4MTYsImV4cCI6MjA4ODU2NDgxNn0.hUPGHckNyOZuIlJZb8f-bGDup50C3kS_0zrfh4nzMAQ';
-      const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+      // ── Abort wiring ─────────────────────────────────────────────────────
+      // postgrest honours .abortSignal(signal), but storage-js 2.x silently
+      // DROPS options.signal on upload() (verified against @supabase/supabase-js
+      // 2.119.0). So the save's signal is injected here, at the client's fetch
+      // layer, for Storage object requests: while a save is in flight every
+      // upload carries that save's AbortSignal and is genuinely cancelled when
+      // the ceiling fires — not merely abandoned client-side.
+      let saveAbortSignal = null;
+      const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
+        global: {
+          fetch: (input, init) => {
+            init = init || {};
+            const url = typeof input === 'string' ? input : (input && input.url) || '';
+            if (saveAbortSignal && !init.signal && url.indexOf('/storage/v1/object/') !== -1) {
+              init = Object.assign({}, init, { signal: saveAbortSignal });
+            }
+            return fetch(input, init);
+          }
+        }
+      });
       window.__rosaSupabase = supabase; // shared with the variant image uploader
 
       let currentLanguage = localStorage.getItem('language') || 'fr';
@@ -20,7 +39,7 @@
           category: 'Catégorie', menCat: 'Homme', womenCat: 'Femme', unisexCat: 'Unisexe', kidsCat: 'Enfants', catVoiture: 'Voiture', catAmbiance: 'Ambiance', catMusc: 'Musc', catAccessoires: 'Accessoires', catInspires: 'Parfums inspirés',
           season: 'Saisons (plusieurs choix possibles)', summer: 'Été', winter: 'Hiver', spring: 'Printemps', autumn: 'Automne',
           seasonHint: 'Sélectionnez une ou plusieurs saisons (cliquez pour sélectionner/désélectionner)',
-          saveProduct: 'Enregistrer le produit', savingProduct: 'Ajout en cours...', timeoutError: "❌ Délai dépassé - réessayez (connexion lente)", storageInfo: 'Les images sont optimisées (WebP) et stockées dans Supabase Storage',
+          saveProduct: 'Enregistrer le produit', savingProduct: 'Ajout en cours...', timeoutError: "❌ Délai dépassé - réessayez (connexion lente)", saveSlow: '⚠️ Connexion lente - vérifiez la liste avant de réessayer', storageInfo: 'Les images sont optimisées (WebP) et stockées dans Supabase Storage',
           viewExisting: 'Voir les parfums existants', notAuthorized: 'Accès non autorisé',
           adminOnly: 'Cette page est réservée aux administrateurs. Veuillez vous connecter avec un compte administrateur.',
           productAdded: '✅ Produit ajouté', errorAdding: '❌ Erreur lors de l\'ajout',
@@ -41,7 +60,7 @@
           category: 'Category', menCat: 'Men', womenCat: 'Women', unisexCat: 'Unisex', kidsCat: 'Kids', catVoiture: 'Car', catAmbiance: 'Home', catMusc: 'Musk', catAccessoires: 'Accessories', catInspires: 'Inspired perfumes',
           season: 'Seasons (multiple choices possible)', summer: 'Summer', winter: 'Winter', spring: 'Spring', autumn: 'Autumn',
           seasonHint: 'Select one or more seasons (click to select/deselect)',
-          saveProduct: 'Save Product', savingProduct: 'Saving...', timeoutError: '❌ Timed out - please retry (slow connection)', storageInfo: 'Images are optimized (WebP) and stored in Supabase Storage',
+          saveProduct: 'Save Product', savingProduct: 'Saving...', timeoutError: '❌ Timed out - please retry (slow connection)', saveSlow: '⚠️ Slow connection - check the list before retrying', storageInfo: 'Images are optimized (WebP) and stored in Supabase Storage',
           viewExisting: 'View existing perfumes', notAuthorized: 'Access Denied',
           adminOnly: 'This page is for administrators only. Please log in with an admin account.',
           productAdded: '✅ Product added', errorAdding: '❌ Error adding product',
@@ -62,7 +81,7 @@
           category: 'الفئة', menCat: 'رجالي', womenCat: 'نسائي', unisexCat: 'للجنسين', kidsCat: 'أطفال', catVoiture: 'سيارة', catAmbiance: 'جو', catMusc: 'مسك', catAccessoires: 'إكسسوارات', catInspires: 'عطور مستوحاة',
           season: 'المواسم (اختيارات متعددة ممكنة)', summer: 'صيف', winter: 'شتاء', spring: 'ربيع', autumn: 'خريف',
           seasonHint: 'اختر موسماً واحداً أو أكثر (انقر للتحديد/إلغاء التحديد)',
-          saveProduct: 'حفظ المنتج', savingProduct: 'جارٍ الإضافة...', timeoutError: '❌ انتهت المهلة - أعد المحاولة (اتصال بطيء)', storageInfo: 'تتم تحسين الصور (WebP) وتخزينها في Supabase Storage',
+          saveProduct: 'حفظ المنتج', savingProduct: 'جارٍ الإضافة...', timeoutError: '❌ انتهت المهلة - أعد المحاولة (اتصال بطيء)', saveSlow: '⚠️ اتصال بطيء - تحقق من القائمة قبل إعادة المحاولة', storageInfo: 'تتم تحسين الصور (WebP) وتخزينها في Supabase Storage',
           viewExisting: 'عرض العطور الموجودة', notAuthorized: 'وصول غير مصرح به',
           adminOnly: 'هذه الصفحة مخصصة للمشرفين فقط. الرجاء تسجيل الدخول بحساب مشرف.',
           productAdded: '✅ تمت إضافة المنتج', errorAdding: '❌ خطأ في إضافة المنتج',
@@ -102,22 +121,17 @@
 
       // ── Save-in-flight UX ────────────────────────────────────────────────
       // A slow phone upload must FAIL with a toast, never look like a dead page.
-      const UPLOAD_TIMEOUT_MS = 90000;  // per image
-      const INSERT_TIMEOUT_MS = 30000;  // product row insert
+      // ONE ceiling governs the WHOLE save (no fresh timer per request): the old
+      // per-attempt timeout only *looked* like a failure — the request stayed on
+      // the wire and could still commit server-side, and each fallback insert
+      // re-armed another 30s. 70s comfortably covers a slow mobile upload of a
+      // couple of WebP images plus the row insert on a phone link, yet still
+      // fails before the owner would give up and hammer the button again.
+      const SAVE_TIMEOUT_MS = 70000;
 
-      function withTimeout(promise, ms, label) {
-        let timer;
-        const timeout = new Promise((_, reject) => {
-          timer = setTimeout(() => {
-            const err = new Error('Timeout after ' + ms + 'ms: ' + label);
-            err.isTimeout = true;
-            reject(err);
-          }, ms);
-        });
-        return Promise.race([Promise.resolve(promise), timeout]).then(
-          v => { clearTimeout(timer); return v; },
-          e => { clearTimeout(timer); throw e; }
-        );
+      // fetch() rejects with a DOMException named AbortError; storage-js wraps it.
+      function isAbortError(err) {
+        return !!err && (err.name === 'AbortError' || err.isAbort === true);
       }
 
       // The button label lives in a [data-translate="saveProduct"] span, so a
@@ -302,6 +316,18 @@
         saving = true;
         setAddBtnBusy(true);
 
+        // ONE ceiling for the entire save + a real abort. The controller's signal
+        // is handed to the storage uploads (through the client fetch wrapper) and
+        // to every insert attempt, so firing the ceiling actually cancels the
+        // in-flight request instead of abandoning the promise while it commits.
+        const controller = new AbortController();
+        let timedOut = false;
+        saveAbortSignal = controller.signal;
+        const ceiling = setTimeout(() => {
+          timedOut = true;
+          try { controller.abort(); } catch (e) {}
+        }, SAVE_TIMEOUT_MS);
+
         try {
           // Upload images to Supabase Storage -> public webp/CDN URLs
           const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30) || 'prod';
@@ -310,10 +336,10 @@
           for (let i = 0; i < uploadedImages.length; i++) {
             const item = uploadedImages[i];
             const path = `admin/${slug}-${ts}/${i}.${item.ext}`;
-            const { data: up, error: upErr } = await withTimeout(
-              supabase.storage.from('product-images').upload(path, item.blob, { contentType: `image/${item.ext}`, upsert: true }),
-              UPLOAD_TIMEOUT_MS, 'image upload ' + (i + 1)
-            );
+            // signal is listed here for intent; storage-js 2.x ignores it, so the
+            // client fetch wrapper above is what actually aborts this upload.
+            const { data: up, error: upErr } = await supabase.storage.from('product-images')
+              .upload(path, item.blob, { contentType: `image/${item.ext}`, upsert: true, signal: controller.signal });
             if (upErr) throw upErr;
             const { data: pub } = supabase.storage.from('product-images').getPublicUrl(path);
             urls.push(pub.publicUrl);
@@ -337,20 +363,21 @@
             season: seasonsToSave.join(',') // Store as comma-separated string
           };
 
-          let { error } = await withTimeout(
-            supabase.from('products').insert([newProduct]), INSERT_TIMEOUT_MS, 'product insert'
-          );
+          // Every attempt shares the ONE save signal: once the ceiling has fired
+          // the signal is already aborted, so a fallback insert cannot re-arm a
+          // fresh window — it rejects immediately instead of racing a 2nd write.
+          let { error } = await supabase.from('products').insert([newProduct]).abortSignal(controller.signal);
           if (error && /old_price/.test(String(error.message || ''))) {
             delete newProduct.old_price; // DB not migrated yet: save without promo price
-            error = (await withTimeout(supabase.from('products').insert([newProduct]), INSERT_TIMEOUT_MS, 'product insert')).error;
+            error = (await supabase.from('products').insert([newProduct]).abortSignal(controller.signal)).error;
           }
           if (error && /variants/.test(String(error.message || ''))) {
             delete newProduct.variants; // column not migrated yet
-            error = (await withTimeout(supabase.from('products').insert([newProduct]), INSERT_TIMEOUT_MS, 'product insert')).error;
+            error = (await supabase.from('products').insert([newProduct]).abortSignal(controller.signal)).error;
           }
           if (error && /promo_percent/.test(String(error.message || ''))) {
             delete newProduct.promo_percent; // column not migrated yet
-            error = (await withTimeout(supabase.from('products').insert([newProduct]), INSERT_TIMEOUT_MS, 'product insert')).error;
+            error = (await supabase.from('products').insert([newProduct]).abortSignal(controller.signal)).error;
           }
           if (error) throw error;
           const savedCat = selectedCategory;
@@ -383,9 +410,23 @@
           if (window.rosaFocusCat) window.rosaFocusCat(savedCat); else if (window.rosaAfterSave) window.rosaAfterSave();
         } catch (error) {
           console.error('Error adding product:', error);
-          showAdminToast(error && error.isTimeout ? 'timeoutError' : 'errorAdding');
+          if (timedOut || isAbortError(error)) {
+            // We cancelled the request — which does NOT prove it failed to land
+            // (the server may have committed before the abort reached it). So
+            // refresh THIS category's list so the owner can SEE whether the
+            // product is already there before retrying, and say so honestly.
+            showAdminToast('saveSlow');
+            try {
+              if (window.rosaFocusCat) window.rosaFocusCat(selectedCategory);
+              else if (window.rosaReloadCat) window.rosaReloadCat();
+            } catch (e) {}
+          } else {
+            showAdminToast('errorAdding');
+          }
         } finally {
-          saving = false;
+          clearTimeout(ceiling);
+          saveAbortSignal = null;
+          saving = false; // released only now: the request has genuinely settled
           setAddBtnBusy(false);
         }
       }
