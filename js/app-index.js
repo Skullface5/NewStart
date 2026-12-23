@@ -569,10 +569,10 @@ const __arr = (typeof allProductsData !== 'undefined' && allProductsData) || (ty
             status: 'pending',
             user_id: user ? user.id : null
           };
-          const { error: orderError } = await supabase.from('orders').insert([orderData]);
+          const { data: inserted, error: orderError } = await supabase.from('orders').insert([orderData]);
           if (orderError) throw orderError;
           if (window.RosaPixel) window.RosaPixel.purchase(orderData.items, orderData.total);
-          const orderId = null;
+          const orderId = inserted?.[0]?.id || null;
           try {
             const { error: emailError } = await supabase.functions.invoke('send-order-email', { body: { order: { ...orderData, id: orderId } } });
             if (emailError) console.error('Email sending error:', emailError);

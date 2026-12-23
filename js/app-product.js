@@ -529,7 +529,7 @@
         let html = '';
         suggestions.forEach(product => {
           let firstImage = '';
-          try { const prodImages = product.images ? JSON.parse(product.images) : []; firstImage = prodImages[0] || ''; } catch(e) {}
+          try { const prodImages = (typeof product.images === 'string' ? JSON.parse(product.images) : (Array.isArray(product.images) ? product.images : [])); firstImage = prodImages[0] || ''; } catch(e) {}
           const imgHtml = firstImage ? `<img src="${firstImage}" alt="${escapeHtml(product.name)}" onerror="this.onerror=null;this.style.display='none';this.parentElement.innerHTML='<i class=\'fas fa-crown\'></i>';">` : `<i class="fas fa-crown"></i>`;
           html += `<div class="suggestion-card" onclick="window.location.href='product.html?id=${product.id}'"><div class="suggestion-img">${imgHtml}</div><div class="suggestion-name">${escapeHtml(product.name)}</div><div class="suggestion-brand">${escapeHtml(product.brand)}</div><div class="suggestion-price">${formatPrice(product.price)}</div></div>`;
         });
@@ -682,10 +682,10 @@
             status: 'pending',
             user_id: user ? user.id : null
           };
-          const { error: orderError } = await supabase.from('orders').insert([orderData]);
+          const { data: inserted, error: orderError } = await supabase.from('orders').insert([orderData]);
           if (orderError) throw orderError;
           if (window.RosaPixel) window.RosaPixel.purchase(orderData.items, orderData.total);
-          const orderId = null;
+          const orderId = inserted?.[0]?.id || null;
           try {
             await supabase.functions.invoke('send-order-email', { body: { order: { ...orderData, id: orderId } } });
           } catch (emailErr) { console.error('Email not sent:', emailErr); }
