@@ -648,7 +648,10 @@ const __arr = (typeof allProductsData !== 'undefined' && allProductsData) || (ty
       document.addEventListener('click', (e) => { if (langMenu && !langMenu.contains(e.target)) langMenu.classList.remove('active'); });
 
       translatePage(currentLanguage);
-      paintCachedProducts(); supabase.auth.refreshSession().then(() => { loadProducts(); saveCart(); });
+      // Skeletons are already in the HTML. Give them a moment to paint before
+      // cached products replace them, so the user always sees the loader.
+      setTimeout(() => paintCachedProducts(), 450);
+      supabase.auth.refreshSession().then(() => { loadProducts(); saveCart(); });
 
       // Returning from the admin page can restore a stale, half-hydrated snapshot from the
       // browser's back/forward cache. Force a repaint + refetch whenever the page is restored.
