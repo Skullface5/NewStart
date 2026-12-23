@@ -427,7 +427,6 @@
    } catch (e) { return false; }
  }
 async function loadProducts() {
-        if (loadingEl) loadingEl.style.display = 'block';
         try {
           const { data, error } = await supabase.from('products').select('*').eq('category', CATEGORY_SLUG).order('created_at', { ascending: true });
           if (error) throw error;

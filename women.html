@@ -1215,9 +1215,24 @@
 
     .loading-spinner {
       text-align: center;
-      padding: 1.5rem;
+      padding: 2rem;
       color: var(--gold);
+      display: none;
     }
+
+    /* Skeleton loading states (Instagram/Facebook style) */
+    .skeleton-img, .skeleton-title, .skeleton-brand, .skeleton-price, .skeleton-button {
+      background: linear-gradient(90deg, var(--cream-deep) 25%, var(--border-light) 50%, var(--cream-deep) 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.5s infinite;
+      border-radius: 12px;
+    }
+    .skeleton-img { width: 100%; aspect-ratio: 1 / 1; border-radius: 24px; }
+    .skeleton-title { height: 32px; width: 70%; margin-bottom: 1rem; }
+    .skeleton-brand { height: 16px; width: 40%; margin-bottom: 1rem; }
+    .skeleton-price { height: 36px; width: 30%; margin-bottom: 1rem; }
+    .skeleton-button { height: 48px; width: 60%; border-radius: 50px; }
+    @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
 
     /* ===== FOOTER - left aligned ===== */
     footer {
@@ -1633,7 +1648,60 @@
     <div id="loadingProducts" class="loading-spinner" style="display:none;"><i class="fas fa-spinner fa-spin"></i>
       <p style="margin-top:0.3rem;font-size:0.75rem;" data-translate="loading">Chargement...</p>
     </div>
-    <div class="product-grid reveal-on-scroll" id="productGrid"></div>
+    <div class="product-grid reveal-on-scroll" id="productGrid">
+      <div class="product-card skeleton-card">
+        <div class="product-clickable">
+          <div class="product-img"><div class="skeleton-img"></div></div>
+          <div class="product-title skeleton-title"></div>
+          <div class="product-brand skeleton-brand"></div>
+          <div class="product-price skeleton-price"></div>
+          <div class="stock-indicator skeleton-price" style="width:40%"></div>
+        </div>
+        <div class="rp-buy-row">
+          <button class="buy-now-btn rp-buy-btn skeleton-button disabled"></button>
+          <button class="rp-cart-btn rp-add-btn skeleton-button disabled"></button>
+        </div>
+      </div>
+      <div class="product-card skeleton-card">
+        <div class="product-clickable">
+          <div class="product-img"><div class="skeleton-img"></div></div>
+          <div class="product-title skeleton-title"></div>
+          <div class="product-brand skeleton-brand"></div>
+          <div class="product-price skeleton-price"></div>
+          <div class="stock-indicator skeleton-price" style="width:40%"></div>
+        </div>
+        <div class="rp-buy-row">
+          <button class="buy-now-btn rp-buy-btn skeleton-button disabled"></button>
+          <button class="rp-cart-btn rp-add-btn skeleton-button disabled"></button>
+        </div>
+      </div>
+      <div class="product-card skeleton-card">
+        <div class="product-clickable">
+          <div class="product-img"><div class="skeleton-img"></div></div>
+          <div class="product-title skeleton-title"></div>
+          <div class="product-brand skeleton-brand"></div>
+          <div class="product-price skeleton-price"></div>
+          <div class="stock-indicator skeleton-price" style="width:40%"></div>
+        </div>
+        <div class="rp-buy-row">
+          <button class="buy-now-btn rp-buy-btn skeleton-button disabled"></button>
+          <button class="rp-cart-btn rp-add-btn skeleton-button disabled"></button>
+        </div>
+      </div>
+      <div class="product-card skeleton-card">
+        <div class="product-clickable">
+          <div class="product-img"><div class="skeleton-img"></div></div>
+          <div class="product-title skeleton-title"></div>
+          <div class="product-brand skeleton-brand"></div>
+          <div class="product-price skeleton-price"></div>
+          <div class="stock-indicator skeleton-price" style="width:40%"></div>
+        </div>
+        <div class="rp-buy-row">
+          <button class="buy-now-btn rp-buy-btn skeleton-button disabled"></button>
+          <button class="rp-cart-btn rp-add-btn skeleton-button disabled"></button>
+        </div>
+      </div>
+    </div>
   </main>
 
   <footer>
