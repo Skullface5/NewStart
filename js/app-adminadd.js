@@ -244,7 +244,7 @@
       });
 
       // Category selection
-      let selectedCategory = 'man';
+      let selectedCategory = 'women';
       try { const _scSaved = sessionStorage.getItem('adminCat'); if (_scSaved) selectedCategory = _scSaved; } catch (e) {}
 
       document.querySelectorAll('.category-option').forEach(opt => {

@@ -141,13 +141,14 @@
             }
 
             function formatPrice(price) {
+                if (price == null) return '-';
                 return parseFloat(price).toFixed(3).replace('.', ',') + ' TND';
             }
 
             function getStatusBadge(quantity) {
-                if (!quantity || quantity === 0) {
+                if (quantity === 0) {
                     return `<span class="status-badge status-out"><i class="fas fa-times-circle"></i> ${translations[currentLanguage].outOfStock}</span>`;
-                } else if (quantity < 5) {
+                } else if (quantity != null && quantity < 5) {
                     return `<span class="status-badge status-low"><i class="fas fa-exclamation-triangle"></i> ${translations[currentLanguage].lowStock}</span>`;
                 } else {
                     return `<span class="status-badge status-available"><i class="fas fa-check-circle"></i> ${translations[currentLanguage].inStock}</span>`;
@@ -180,7 +181,7 @@
                         .order('created_at', { ascending: false });
 
                     if (error) throw error;
-                    products = data || [];
+                    products = Array.isArray(data) ? data : [];
                     loaded = true; syncCatChips();
 
                     if (document.getElementById('productCount')) {
@@ -205,7 +206,7 @@
                 if (!tableContent) return;
                 if (!loaded) return;
 
-                let filteredProducts = products;
+                let filteredProducts = Array.isArray(products) ? products : [];
                 if (searchTerm) {
                     filteredProducts = products.filter(p =>
                         p.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
