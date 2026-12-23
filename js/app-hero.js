@@ -60,9 +60,9 @@
         items.push({ src: s, type: (it.type === 'video' || isVid(s)) ? 'video' : 'image', link: String(it.link || '') });
       });
       items = items.filter(function (x) { return x.src; }).slice(0, 6);
-      if (!items.length) return;                        // keep the static template image
 
       var firstImg = host.querySelector('img');
+      if (!items.length) { if (firstImg) firstImg.style.display = ''; return; } // fallback to static template image
 
       function mkNode(it, on) {
         var n;
