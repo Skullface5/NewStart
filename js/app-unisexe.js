@@ -153,7 +153,7 @@
         setTimeout(() => toast.classList.remove('show'), 2000);
       }
 
-      function formatPrice(p) { return parseFloat(p).toFixed(3).replace('.', ',') + ' TND'; }
+      function formatPrice(p) { if (p == null) return '-'; return parseFloat(p).toFixed(3).replace('.', ',') + ' TND'; }
       function promoPriceHtml(row) {
         // STE-style promo: struck old price before current price
         try { return RP.priceHtml(row, formatPrice); } catch (e) {}
@@ -331,9 +331,14 @@
       function updateQuantity(id, action) {
         const item = cart.find(i => i.id === id);
         if (!item) return;
-        const product = products.find(p => p.id === id);
+        const pid = item.productId || String(id).split('::')[0];
+        const product = products.find(p => p.id == pid);
+        const variant = (item.variant && product && window.RosaVariants)
+          ? (window.RosaVariants.parse(product.variants).find(v => v.label === item.variant) || null)
+          : null;
+        const stock = variant ? window.RosaVariants.stockOf(product, variant) : (product ? product.quantity : null);
         if (action === 'increase') {
-          if (product && product.quantity != null && item.quantity >= product.quantity) { showToast('outOfStock'); return; }
+          if (stock != null && item.quantity >= stock) { showToast('outOfStock'); return; }
           item.quantity = (item.quantity || 1) + 1;
         } else if (action === 'decrease') {
           if (item.quantity > 1) item.quantity -= 1;
@@ -417,11 +422,11 @@ async function loadProducts() {
               <div class="stock-indicator ${stockStatus}">${stockIcon} ${stockText}</div>
             </div>
             <div class="rp-buy-row">
-              <button class="buy-now-btn rp-buy-btn ${isOutOfStock ? 'disabled' : ''}" data-id="${p.id}" data-name="${escapeHtml(p.name)}" data-price="${__vf ? VR.priceFor(p, __vf) : p.price}" data-variant="${__vf ? VR.esc(__vf.label) : ''}" data-image="${p.image || ''}" ${isOutOfStock ? 'disabled' : ''}>
+              <button class="buy-now-btn rp-buy-btn ${isOutOfStock ? 'disabled' : ''}" data-id="${p.id}" data-name="${escapeHtml(p.name)}" data-price="${__vf ? VR.priceFor(p, __vf) : (p.price != null ? p.price : 0)}" data-variant="${__vf ? VR.esc(__vf.label) : ''}" data-image="${p.image || ''}" ${isOutOfStock ? 'disabled' : ''}>
                 ${translations[currentLanguage].buyNow}
               </button>
               <button type="button" class="rp-cart-btn rp-add-btn ${isOutOfStock ? 'disabled' : ''}" title="${translations[currentLanguage].addToCart}" aria-label="${translations[currentLanguage].addToCart}"
-                  data-id="${p.id}" data-name="${escapeHtml(p.name)}" data-price="${__vf ? VR.priceFor(p, __vf) : p.price}" data-variant="${__vf ? VR.esc(__vf.label) : ''}" data-image="${p.image || ''}" ${isOutOfStock ? 'disabled' : ''}>
+                  data-id="${p.id}" data-name="${escapeHtml(p.name)}" data-price="${__vf ? VR.priceFor(p, __vf) : (p.price != null ? p.price : 0)}" data-variant="${__vf ? VR.esc(__vf.label) : ''}" data-image="${p.image || ''}" ${isOutOfStock ? 'disabled' : ''}>
                 ${RP.buyIcon()}
               </button>
             </div>
@@ -540,10 +545,10 @@ const __arr = (typeof products !== 'undefined' && products) || (typeof allProduc
             status: 'pending',
             user_id: user ? user.id : null
           };
-          const { error: orderError } = await supabase.from('orders').insert([orderData]);
+          const { data: inserted, error: orderError } = await supabase.from('orders').insert([orderData]);
           if (orderError) throw orderError;
           if (window.RosaPixel) window.RosaPixel.purchase(orderData.items, orderData.total);
-          const orderId = null;
+          const orderId = inserted?.[0]?.id || null;
           try { await supabase.functions.invoke('send-order-email', { body: { order: { ...orderData, id: orderId } } }); } catch (emailErr) { console.error('Email error:', emailErr); }
           if (buyNowItem) {
             buyNowItem = null;

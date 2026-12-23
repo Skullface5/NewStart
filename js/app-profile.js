@@ -130,7 +130,7 @@
         setTimeout(() => toast.classList.remove('show'), 2000);
       }
 
-      function formatPrice(p) { return parseFloat(p).toFixed(3).replace('.', ',') + ' TND'; }
+      function formatPrice(p) { if (p == null) return '-'; return parseFloat(p).toFixed(3).replace('.', ',') + ' TND'; }
       function calculateTotal() { return cart.reduce((sum, i) => sum + (i.price * i.quantity), 0); }
       function deliveryFee() {
         return (window.RosaShop && typeof window.RosaShop.deliveryFee === 'function')
@@ -344,7 +344,7 @@
               <div class="order-status ${statusClass}"><i class="fas ${order.status === 'pending' ? 'fa-clock' : order.status === 'review' ? 'fa-search' : order.status === 'shipped' ? 'fa-truck' : order.status === 'delivered' ? 'fa-check-circle' : 'fa-times-circle'}"></i> ${statusText}</div>
             </div>
             <div class="order-items">${itemsHtml}</div>
-            <div class="order-total"><span>${translations[currentLanguage].total}</span><span>${order.total.toFixed(3).replace('.', ',')} TND</span></div>
+            <div class="order-total"><span>${translations[currentLanguage].total}</span><span>${(order.total == null ? 0 : order.total).toFixed(3).replace('.', ',')} TND</span></div>
             ${order.status === 'pending' ? `<div><button onclick="cancelOrder('${order.id}')" class="cancel-btn"><i class="fas fa-times"></i> ${translations[currentLanguage].cancelOrder}</button></div>` : ''}
           </div>
         `;
@@ -420,10 +420,10 @@
             shipping_address: document.getElementById('shippingAddress').value,
             status: 'pending', user_id: user ? user.id : null
           };
-          const { error: orderError } = await supabase.from('orders').insert([orderData]);
+          const { data: inserted, error: orderError } = await supabase.from('orders').insert([orderData]);
           if (orderError) throw orderError;
           if (window.RosaPixel) window.RosaPixel.purchase(orderData.items, orderData.total);
-          const orderId = null;
+          const orderId = inserted?.[0]?.id || null;
           const { error: emailError } = await supabase.functions.invoke('send-order-email', { body: { order: { ...orderData, id: orderId } } });
           if (emailError) console.error('Email error:', emailError);
           cart = []; localStorage.removeItem('RosaFragrances_cart'); saveCart();
